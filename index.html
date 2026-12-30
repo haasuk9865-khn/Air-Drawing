@@ -5,44 +5,59 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Air Drawing</title>
   <style>
-    body { background: #0f172a; color: white; font-family: system-ui, sans-serif; text-align: center; padding: 20px; }
-    button { background: #f97316; color: white; border: 3px solid transparent; border-radius: 10px; padding: 10px 20px; font-size: 1rem; cursor: pointer; margin: 0 4px 12px; }
-    button.active { border-color: white; }
-    .stage { position: relative; max-width: 640px; margin: auto; transform: scaleX(-1); }
-    video { width: 100%; display: block; border-radius: 16px; }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: system-ui, sans-serif; background: linear-gradient(135deg, #0f172a, #1e1b4b, #312e81) fixed; color: #f0f0f0; min-height: 100vh; text-align: center; padding: 28px 14px; }
+    h1 { font-size: clamp(1.8rem, 6vw, 2.6rem); margin-bottom: 6px; }
+    .sub { color: #a5b4fc; margin-bottom: 20px; }
+    .card { max-width: 720px; margin: auto; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.14); border-radius: 20px; padding: 16px; box-shadow: 0 12px 40px rgba(0,0,0,0.4); }
+    .row { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px; margin-bottom: 14px; }
+    button { background: rgba(255,255,255,0.1); color: white; border: 1px solid rgba(255,255,255,0.2); border-radius: 10px; padding: 10px 18px; font-size: 1rem; cursor: pointer; }
+    button:hover:not(:disabled) { border-color: #f97316; }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    #start { background: #f97316; border-color: #f97316; font-weight: 600; }
+    .tool { width: 38px; height: 38px; border-radius: 50%; padding: 0; border: 3px solid transparent; }
+    .tool.eraser { width: auto; border-radius: 20px; padding: 0 16px; background: #64748b; }
+    .tool.active { border-color: white; transform: scale(1.12); }
+    .stage { position: relative; transform: scaleX(-1); background: #000; border-radius: 16px; overflow: hidden; min-height: 240px; }
+    video { width: 100%; display: block; }
     canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   </style>
 </head>
 <body>
   <h1>Air Drawing</h1>
-  <p>Index finger: draw | Index + middle finger: stop</p>
-  <div>
-    <button id="start">Start Camera</button>
-    <button id="clear">Clear</button>
-  </div>
-  <div>
-    <button class="tool active" data-color="#f97316">Orange</button>
-    <button class="tool" data-color="#22c55e" style="background:#22c55e">Green</button>
-    <button class="tool" data-color="#3b82f6" style="background:#3b82f6">Blue</button>
-    <button class="tool" data-color="eraser" style="background:#64748b">Eraser</button>
-  </div>
-  <div class="stage">
-    <video id="video" autoplay playsinline muted></video>
-    <canvas id="paint"></canvas>
-    <canvas id="cursor"></canvas>
+  <p class="sub">Index finger: draw &nbsp;|&nbsp; Index + middle finger: stop</p>
+
+  <div class="card">
+    <div class="row">
+      <button class="tool active" data-color="#f97316" style="background:#f97316" title="Orange"></button>
+      <button class="tool" data-color="#22c55e" style="background:#22c55e" title="Green"></button>
+      <button class="tool" data-color="#3b82f6" style="background:#3b82f6" title="Blue"></button>
+      <button class="tool" data-color="#ec4899" style="background:#ec4899" title="Pink"></button>
+      <button class="tool" data-color="#ffffff" style="background:#ffffff" title="White"></button>
+      <button class="tool eraser" data-color="eraser">Eraser</button>
+    </div>
+    <div class="row">
+      <button id="start">Start Camera</button>
+      <button id="clear">Clear</button>
+      <button id="save" disabled>Save Photo</button>
+    </div>
+    <div class="stage">
+      <video id="video" autoplay playsinline muted></video>
+      <canvas id="paint"></canvas>
+      <canvas id="cursor"></canvas>
+    </div>
   </div>
 
   <script type="module">
     import { HandLandmarker, FilesetResolver } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs';
 
-    const video = document.getElementById('video');
-    const paint = document.getElementById('paint');
-    const cursor = document.getElementById('cursor');
+    const $ = (id) => document.getElementById(id);
+    const video = $('video'), paint = $('paint'), cursor = $('cursor'), start = $('start'), save = $('save');
     const pen = paint.getContext('2d');
     const dot = cursor.getContext('2d');
-    const start = document.getElementById('start');
     let hand;
-    let last = null; // previous point of the line
+    let last = null;    // previous point of the line
+    let smooth = null;  // smoothed finger position
     let color = '#f97316';
 
     const tools = document.querySelectorAll('.tool');
@@ -67,7 +82,8 @@
         video.onloadeddata = () => {
           paint.width = cursor.width = video.videoWidth;
           paint.height = cursor.height = video.videoHeight;
-          start.textContent = 'Show your hand';
+          start.textContent = 'Camera On';
+          save.disabled = false;
           loop();
         };
       } catch (e) {
@@ -77,22 +93,41 @@
       }
     };
 
-    document.getElementById('clear').onclick = () => pen.clearRect(0, 0, paint.width, paint.height);
+    $('clear').onclick = () => pen.clearRect(0, 0, paint.width, paint.height);
+
+    save.onclick = () => {
+      const out = document.createElement('canvas');
+      out.width = paint.width;
+      out.height = paint.height;
+      const c = out.getContext('2d');
+      c.translate(out.width, 0);
+      c.scale(-1, 1); // mirror, same as the screen
+      c.drawImage(video, 0, 0, out.width, out.height);
+      c.drawImage(paint, 0, 0);
+      const a = document.createElement('a');
+      a.href = out.toDataURL('image/png');
+      a.download = 'air-drawing.png';
+      a.click();
+    };
 
     function loop() {
       const result = hand.detectForVideo(video, performance.now());
       dot.clearRect(0, 0, cursor.width, cursor.height);
       const p = result.landmarks[0];
       if (p) {
-        const x = p[8].x * cursor.width;
-        const y = p[8].y * cursor.height;
+        const rawX = p[8].x * cursor.width;
+        const rawY = p[8].y * cursor.height;
+        smooth = smooth
+          ? { x: smooth.x + (rawX - smooth.x) * 0.45, y: smooth.y + (rawY - smooth.y) * 0.45 }
+          : { x: rawX, y: rawY };
+        const { x, y } = smooth;
         const drawing = p[8].y < p[6].y && !(p[12].y < p[10].y);
         const erasing = color === 'eraser';
 
         if (drawing && last) {
           pen.globalCompositeOperation = erasing ? 'destination-out' : 'source-over';
           pen.strokeStyle = erasing ? '#000' : color;
-          pen.lineWidth = erasing ? 40 : 6;
+          pen.lineWidth = erasing ? 40 : 7;
           pen.lineCap = 'round';
           pen.beginPath();
           pen.moveTo(last.x, last.y);
@@ -107,6 +142,7 @@
         dot.fill();
       } else {
         last = null;
+        smooth = null;
       }
       requestAnimationFrame(loop);
     }
