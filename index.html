@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Air Drawing</title>
+  <style>
+    body { background: #0f172a; color: white; font-family: system-ui, sans-serif; text-align: center; padding: 20px; }
+    video { width: 100%; max-width: 640px; border-radius: 16px; transform: scaleX(-1); }
+    button { background: #f97316; color: white; border: none; border-radius: 10px; padding: 14px 24px; font-size: 1rem; cursor: pointer; margin-bottom: 16px; }
+  </style>
+</head>
+<body>
+  <h1>Air Drawing</h1>
+  <button id="start">Camera chalu karo</button>
+  <br />
+  <video id="video" autoplay playsinline muted></video>
+
+  <script>
+    const video = document.getElementById('video');
+    document.getElementById('start').onclick = async () => {
+      try {
+        video.srcObject = await navigator.mediaDevices.getUserMedia({ video: true });
+      } catch (e) {
+        alert('Camera nahi chala: ' + e.message);
+      }
+    };
+  </script>
+</body>
+</html>
