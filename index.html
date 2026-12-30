@@ -18,9 +18,10 @@
   <button id="start">Start Camera</button>
   <button id="clear">Clear</button>
   <div class="stage">
-    <video id="video" autoplay playsinline muted></video>
-    <canvas id="paint"></canvas>
-    <canvas id="cursor"></canvas>
+  <button class="tool" data-color="#f97316">Orange</button>
+  <button class="tool" data-color="#22c55e" style="background:#22c55e">Green</button>
+  <button class="tool" data-color="#3b82f6" style="background:#3b82f6">Blue</button>
+  <button class="tool" data-color="eraser" style="background:#64748b">Eraser</button>
   </div>
 
   <script type="module">
@@ -73,8 +74,9 @@
         const drawing = indexUp && !middleUp;
 
         if (drawing && last) {
-          pen.strokeStyle = '#f97316';
-          pen.lineWidth = 6;
+         pen.globalCompositeOperation = color === 'eraser' ? 'destination-out' : 'source-over';
+pen.strokeStyle = color === 'eraser' ? '#000' : color;
+pen.lineWidth = color === 'eraser' ? 40 : 6;
           pen.lineCap = 'round';
           pen.beginPath();
           pen.moveTo(last.x, last.y);
@@ -89,6 +91,10 @@
         dot.fill();
       } else {
         last = null;
+        let color = '#f97316';
+document.querySelectorAll('.tool').forEach((b) => {
+  b.onclick = () => { color = b.dataset.color; };
+});
       }
       requestAnimationFrame(loop);
     }
